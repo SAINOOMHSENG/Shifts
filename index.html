@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shift &amp; Pay">
+<meta name="theme-color" content="#16283f">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Shift &amp; Pay</title>
+<style>
+:root{--ink:#1c2430;--mute:#66707f;--line:#d9dee6;--bg:#f3f5f8;--card:#fff;--navy:#16283f;--a:#1f4e89;--b:#2f6b5e;--red:#a83232;--amber:#8a5a00;--amberbg:#fff7e6}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:680px;margin:0 auto}
+.bar h1{font-size:16px;margin:0;font-weight:600;text-align:center}
+.bar small{display:block;font-weight:400;font-size:11px;opacity:.7}
+header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:4px;min-width:44px;height:34px;font:inherit}
+nav{display:flex;max-width:680px;margin:10px auto 0}
+nav button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;opacity:.65;height:38px}
+nav button.on{opacity:1;border-bottom-color:#fff;font-weight:600}
+main{max-width:680px;margin:0 auto;padding:10px 10px calc(env(safe-area-inset-bottom) + 40px)}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;margin-bottom:10px;overflow:hidden}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0;padding:9px 12px;border-bottom:1px solid var(--line)}
+.body{padding:10px 12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr)}
+.dow{font-size:11px;text-align:center;color:var(--mute);padding:5px 0;border-bottom:1px solid var(--line)}
+.day{min-height:62px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;padding:3px 2px;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:2px;min-width:0}
+.day:nth-child(7n){border-right:0}
+.day .n{font-size:12px;font-weight:600}
+.day.sun .n,.day.hol .n{color:var(--red)}
+.day.hol{background:#fbf1f1}
+.day.today{box-shadow:inset 0 0 0 2px var(--navy)}
+.day.past,tr.past{opacity:.38}
+.chip{display:block;font-size:10px;line-height:1.3;color:#fff;border-radius:2px;padding:1px 2px;white-space:nowrap;overflow:hidden;text-align:center}
+.chip.a{background:var(--a)}.chip.b{background:var(--b)}
+.chip.off{background:#fff;color:var(--mute);border:1px dashed #9aa3b0}
+.hn{font-size:9px;color:var(--red);white-space:nowrap;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}
+th{font-size:11px;color:var(--mute);font-weight:600}
+th:first-child,td:first-child{text-align:left;padding-left:12px}
+th:last-child,td:last-child{padding-right:12px}
+tr:last-child td{border-bottom:0}
+tr.total td{font-weight:700;border-top:2px solid var(--ink)}
+tr.sub td{color:var(--mute)}
+.notice{border-left:4px solid var(--line);padding:9px 12px;border-bottom:1px solid var(--line)}
+.notice.soon{border-left-color:var(--amber);background:var(--amberbg)}
+.notice.done{opacity:.55}
+.notice .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.btn{border:1px solid #9aa3b0;background:#fff;border-radius:4px;padding:7px 12px;font:inherit;color:var(--ink)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.on{background:var(--navy);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:12px;color:var(--mute);margin:8px 0 0}
+.warn{background:var(--amberbg);color:var(--amber);border:1px solid #ecd9a8;border-radius:4px;padding:8px 10px;margin-bottom:10px;font-size:12px}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:8px}
+input,select,textarea{display:block;width:100%;margin-top:3px;font:16px inherit;padding:7px 8px;border:1px solid #b9c0cb;border-radius:4px;background:#fff;color:var(--ink)}
+input[type=checkbox]{display:inline;width:auto;margin:0 6px 0 0}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{font-weight:600;cursor:pointer}
+dialog{border:0;border-radius:8px;padding:0;width:min(440px,94vw);max-height:88vh}
+dialog::backdrop{background:rgba(15,25,40,.5)}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <button id="prev" aria-label="Previous month">&#8249;</button>
+    <h1 id="title"></h1>
+    <button id="next" aria-label="Next month">&#8250;</button>
+  </div>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+'use strict';
+const KEY='shiftpay.v1';
+// National holidays published by the Cabinet Office. Add later years under Settings.
+const HOLIDAYS={
+'2027-01-01':'元日','2027-01-11':'成人の日','2027-02-11':'建国記念の日','2027-02-23':'天皇誕生日',
+'2027-03-21':'春分の日','2027-03-22':'振替休日','2027-04-29':'昭和の日','2027-05-03':'憲法記念日',
+'2027-05-04':'みどりの日','2027-05-05':'こどもの日','2027-07-19':'海の日','2027-08-11':'山の日',
+'2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日',
+'2027-11-23':'勤労感謝の日'};
+const RULE_YEAR=2027;
+// Monthly withholding table, 2027: [lower bound, column 甲 (0 dependants), column 乙]
+const TAX=[[111000,140,4000],[113000,250,4100],[115000,350,4100],[117000,450,4200],[119000,550,4300],[121000,650,4300],[123000,760,4400],[125000,860,4500],[127000,960,4800],[129000,1060,5100],[131000,1160,5400],[133000,1270,5700],[135000,1370,6000],[137000,1470,6300],[139000,1570,6600],[141000,1670,6900],[143000,1780,7200],[145000,1880,7500],[147000,1980,7800],[149000,2080,8100],[151000,2180,8400],[153000,2290,8700],[155000,2390,9000],[157000,2490,9300],[159000,2590,9600],[161000,2700,9900],[163000,2800,10200],[165000,2900,10500],[167000,3000,10800],[169000,3090,11100],[171000,3170,11400],[173000,3240,11700],[175000,3310,12000],[177000,3380,12400],[179000,3450,12700],[181000,3520,13000],[183000,3590,13500],[185000,3670,14200],[187000,3740,14900],[189000,3810,15600],[191000,3880,16300],[193000,3950,17100],[195000,4020,17800],[197000,4090,18500],[199000,4170,19200],[201000,4240,19900],[203000,4310,20500],[205000,4380,21200],[207000,4450,22000],[209000,4520,22700],[211000,4590,23200],[213000,4670,23800],[215000,4740,24400],[217000,4810,24900],[219000,4880,25500],[221000,4970,26100],[224000,5080,27200],[227000,5190,28200],[230000,5300,29200],[233000,5400,30200],[236000,5510,31100],[239000,5620,32200],[242000,5730,33200],[245000,5830,34200],[248000,5940,35200]];
+const TABLE_TOP=251000;
+// Standard monthly remuneration grades: [upper bound (exclusive), standard amount]
+const GRADES=[[63000,58000],[73000,68000],[83000,78000],[93000,88000],[101000,98000],[107000,104000],[114000,110000],[122000,118000],[130000,126000],[138000,134000],[146000,142000],[155000,150000],[165000,160000],[175000,170000],[185000,180000],[195000,190000],[210000,200000],[230000,220000],[250000,240000],[270000,260000],[290000,280000],[310000,300000]];
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], JW=['日','月','火','水','木','金','土'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fromIso=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const yen=n=>'¥'+Math.round(n).toLocaleString('en-US');
+const minus=n=>(n?'−':'')+yen(n);
+const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
+const round50=x=>Math.ceil(x-0.5-1e-9); // 50 sen or less rounds down
+
+function blankPerson(id,name){return{id,name,workplace:'',pattern:{},def:{start:'09:00',end:'17:00',brk:60,rate:1200},holidaysOff:true,startDate:iso(new Date(new Date().getFullYear(),new Date().getMonth(),1)),closing:0,transport:0,column:id==='a'?'ko':'otsu',social:false,pensionRate:9.15,healthRate:5.075,empRate:0.5,stdMonthly:0,resident:'none',residentFixed:0}}
+let data={app:'shiftpay',settings:null,shifts:{},informed:{}};
+try{const s=localStorage.getItem(KEY);if(s)data=Object.assign(data,JSON.parse(s))}catch(e){}
+let saveFailed=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
+
+const now=new Date();
+let view={y:now.getFullYear(),m:now.getMonth(),tab:'all',quick:false};
+const people=()=>data.settings.people;
+
+function holidayName(d){const custom={};(data.settings?.holidays||'').split('\n').forEach(l=>{const m=l.trim().match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);if(m)custom[m[1]]=m[2]||'祝日'});return custom[d]||HOLIDAYS[d]||''}
+
+// The shift a person has on a date: a saved change wins over the weekly pattern.
+function shiftOn(p,d){
+  const o=data.shifts[p.id+':'+d];
+  if(o&&o.type==='work')return{...o,source:'added'};
+  const wd=fromIso(d).getDay(), pat=p.pattern[wd];
+  const fixed=pat&&d>=p.startDate, hol=p.holidaysOff&&holidayName(d);
+  if(o&&o.type==='off')return fixed&&!hol?{type:'off',source:'leave'}:null;
+  if(fixed&&!hol)return{type:'work',...pat,source:'fixed'};
+  return null;
+}
+function calc(s){const h=Math.max(0,(mins(s.end)-mins(s.start)-Number(s.brk||0))/60),ot=Math.max(0,h-8);return{hours:h,ot,pay:Math.round((h-ot)*s.rate+ot*s.rate*1.25)}}
+function range(p,y,m){
+  const c=Number(p.closing)||0;
+  return c?[new Date(y,m-1,c+1),new Date(y,m,c)]:[new Date(y,m,1),new Date(y,m+1,0)];
+}
+function shiftsBetween(p,from,to){
+  const out=[];
+  for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)){const k=iso(d),s=shiftOn(p,k);if(s)out.push({date:k,...s,...(s.type==='work'?calc(s):{hours:0,pay:0,ot:0})})}
+  return out;
+}
+function standard(p){
+  if(Number(p.stdMonthly))return Number(p.stdMonthly);
+  const weekly=Object.values(p.pattern).reduce((t,s)=>t+calc(s).pay,0), monthly=weekly*52/12;
+  const g=GRADES.find(g=>monthly<g[0]);return g?g[1]:GRADES[GRADES.length-1][1];
+}
+function insurance(p,gross){
+  if(!p.social||!gross)return{pension:0,health:0,emp:0,total:0};
+  const std=standard(p);
+  const pension=round50(Math.max(88000,std)*p.pensionRate/100), health=round50(std*p.healthRate/100), emp=round50(gross*p.empRate/100);
+  return{pension,health,emp,total:pension+health+emp};
+}
+function incomeTax(column,after){
+  if(column==='none'||after<=0)return 0;
+  if(after<TAX[0][0])return column==='otsu'?Math.floor(after*0.03063):0;
+  let row=TAX[0];for(const r of TAX){if(after>=r[0])row=r;else break}
+  return column==='otsu'?row[2]:row[1];
+}
+// Estimate of one year's resident tax from that year's pay (standard city + prefecture rates).
+function residentYear(p,y){
+  let gross=0,ins=0;
+  for(let m=0;m<12;m++){const g=shiftsBetween(p,...range(p,y,m)).reduce((t,s)=>t+s.pay,0);gross+=g;ins+=insurance(p,g).total}
+  const income=Math.max(0,gross-740000);
+  if(income<=450000)return 0;
+  const taxable=Math.floor(Math.max(0,income-ins-430000)/1000)*1000;
+  const levy=Math.max(0,Math.floor((taxable*0.10025-Math.min(50000,taxable)*0.05)/100)*100);
+  return levy+5300;
+}
+function summary(p,y,m){
+  const[from,to]=range(p,y,m), list=shiftsBetween(p,from,to), work=list.filter(s=>s.type==='work');
+  const gross=work.reduce((t,s)=>t+s.pay,0), hours=work.reduce((t,s)=>t+s.hours,0);
+  const ins=insurance(p,gross), tax=incomeTax(p.column,gross-ins.total);
+  const resident=!gross?0:p.resident==='fixed'?Number(p.residentFixed)||0:p.resident==='auto'?Math.round(residentYear(p,y)/12):0;
+  const transport=work.length*(Number(p.transport)||0);
+  return{from,to,list,days:work.length,hours,gross,ins,tax,resident,transport,net:gross-ins.total-tax-resident+transport,overTable:gross-ins.total>=TABLE_TOP};
+}
+function yearTotals(p,y){let gross=0,tax=0,net=0,done=0;const today=iso(new Date());
+  for(let m=0;m<12;m++){const s=summary(p,y,m);gross+=s.gross;tax+=s.tax;net+=s.net;done+=s.list.filter(x=>x.type==='work'&&x.date<=today).reduce((t,x)=>t+x.pay,0)}
+  return{gross,tax,net,done}}
+
+/* ---------- screens ---------- */
+function render(){
+  const main=$('#main');
+  if(!data.settings){
+    $('#title').textContent='Shift & Pay';$('#tabs').innerHTML='';$('#prev').hidden=$('#next').hidden=true;
+    main.innerHTML=`<section><h2>First time on this phone</h2><div class="body"><p>Load your private settings file. It stays on this phone.</p><div class="btns"><button class="btn primary" data-act="import">Load settings file</button><button class="btn" data-act="manual">Set up by hand</button></div></div></section>`;
+    return;
+  }
+  $('#prev').hidden=$('#next').hidden=false;
+  $('#title').innerHTML=`${MONTHS[view.m]} ${view.y}<small>令和${view.y-2018}年${view.m+1}月</small>`;
+  const tabs=[['all','Both'],...people().map(p=>[p.id,p.name]),['set','Settings']];
+  $('#tabs').innerHTML=tabs.map(([k,n])=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${esc(n)}</button>`).join('');
+  if(view.tab==='set'){renderSettings();return}
+  const shown=view.tab==='all'?people():people().filter(p=>p.id===view.tab);
+  let h='';
+  if(saveFailed)h+=`<div class="warn">This browser is not saving data. Open the page from your Home Screen or in Safari.</div>`;
+  if(view.y!==RULE_YEAR)h+=`<div class="warn">Tax and insurance figures use ${RULE_YEAR} rules, so ${view.y} amounts are rough.${view.y>RULE_YEAR?' Public holidays for '+view.y+' must be added under Settings.':''}</div>`;
+  h+=notices(shown)+calendar(shown);
+  if(view.tab==='all')h+=household();else h+=personDetail(shown[0]);
+  main.innerHTML=h;
+}
+function upcoming(p){
+  const out=[],t=new Date();t.setHours(0,0,0,0);
+  for(let i=0;i<=90;i++){const d=new Date(t);d.setDate(d.getDate()+i);const k=iso(d),n=holidayName(k);
+    if(n&&p.holidaysOff&&p.pattern[d.getDay()]&&k>=p.startDate)out.push({k,d,n,i})}
+  return out;
+}
+function message(p,u){return`お疲れ様です。${p.name}です。\n${u.d.getMonth()+1}月${u.d.getDate()}日（${JW[u.d.getDay()]}）は祝日（${u.n}）のため、お休みをいただきます。\nよろしくお願いいたします。`}
+function notices(shown){
+  const items=shown.flatMap(p=>upcoming(p).map(u=>({p,u})));
+  if(!items.length)return'';
+  return`<section><h2>Holiday notices: tell the workplace</h2>${items.map(({p,u})=>{const key=p.id+':'+u.k,done=data.informed[key]?.on;
+    return`<div class="notice ${done?'done':u.i<=14?'soon':''}"><b>${u.d.getMonth()+1}/${u.d.getDate()} (${WD[u.d.getDay()]}) ${esc(u.n)}</b><br>${esc(p.name)} is off at ${esc(p.workplace||'work')} · ${u.i===0?'today':'in '+u.i+' day'+(u.i>1?'s':'')}
+    <div class="row"><label style="margin:0;color:var(--ink)"><input type="checkbox" data-informed="${key}" ${done?'checked':''}>Informed</label><button class="btn" data-copy="${key}">Copy message (日本語)</button></div></div>`}).join('')}</section>`;
+}
+function calendar(shown){
+  const y=view.y,m=view.m,first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),today=iso(new Date());
+  let c=WD.map(w=>`<div class="dow">${w}</div>`).join('');
+  for(let i=0;i<first;i++)c+='<div class="day"></div>';
+  for(let d=1;d<=last;d++){
+    const k=iso(new Date(y,m,d)),hn=holidayName(k),wd=(first+d-1)%7;
+    const chips=shown.map(p=>{const s=shiftOn(p,k);if(!s)return'';
+      const tag=shown.length>1?esc(p.name.slice(0,3))+' ':'';
+      if(s.type==='off')return`<span class="chip off">${tag}Leave</span>`;
+      const t=x=>x.replace(/^0/,'').replace(':00','');
+      return`<span class="chip ${p.id}">${shown.length>1?tag:t(s.start)+'–<br>'+t(s.end)}</span>`}).join('');
+    c+=`<button class="day ${wd===0?'sun':''} ${hn?'hol':''} ${k<today?'past':''} ${k===today?'today':''}" data-day="${k}"><span class="n">${d}</span>${hn?`<span class="hn">${esc(hn)}</span>`:''}${chips}</button>`;
+  }
+  for(let i=(first+last)%7;i&&i<7;i++)c+='<div class="day"></div>';
+  const quick=shown.length===1?`<div class="body"><button class="btn ${view.quick?'on':''}" data-act="quick">Quick add: ${view.quick?'ON':'off'}</button><p class="note">${view.quick?'Tap a date to add the usual shift. Tap it again to undo.':'Tap a date to add, change or cancel a shift.'}</p></div>`:'';
+  return`<section><div class="cal">${c}</div>${quick}</section>`;
+}
+function payRows(p,s){
+  const r=(n,v,cls='')=>`<tr class="${cls}"><td>${n}</td><td>${v}</td></tr>`;
+  let h=r('Gross pay',yen(s.gross));
+  if(p.social)h+=r('厚生年金 (pension)',minus(s.ins.pension),'sub')+r('健康保険 + 支援金 (health)',minus(s.ins.health),'sub')+r('雇用保険 (employment)',minus(s.ins.emp),'sub');
+  if(p.column!=='none')h+=r(`所得税 (income tax${p.column==='otsu'?', 乙':''})`,minus(s.tax),'sub');
+  if(p.resident!=='none')h+=r(`住民税 (resident tax${p.resident==='auto'?', estimate':''})`,minus(s.resident),'sub');
+  if(s.transport)h+=r('交通費 (transport)','+'+yen(s.transport),'sub');
+  h+=r('Take-home',yen(s.net),'total');
+  if(p.column==='ko'&&s.tax)h+='<tr><td colspan="2" class="note" style="text-align:left">Tax taken in a busy month is usually returned at 年末調整 if the year stays under the limit.</td></tr>';
+  return h;
+}
+const span=s=>`${s.from.getMonth()+1}/${s.from.getDate()} – ${s.to.getMonth()+1}/${s.to.getDate()}`;
+function personDetail(p){
+  const s=summary(p,view.y,view.m),today=iso(new Date()),yt=yearTotals(p,view.y);
+  const rows=s.list.map(x=>{const d=fromIso(x.date),past=x.date<today?'past':'';
+    const head=`${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]}`;
+    return x.type==='off'?`<tr class="${past}" data-day="${x.date}"><td>${head}</td><td colspan="3">Leave</td></tr>`
+    :`<tr class="${past}" data-day="${x.date}"><td>${head}${x.source==='added'?' *':''}</td><td>${x.start}–${x.end}</td><td>${+x.hours.toFixed(2)}h</td><td>${yen(x.pay)}</td></tr>`}).join('');
+  let h=`<section><h2>${esc(p.workplace||p.name)} · ${span(s)}</h2><table><tr><th>Date</th><th>Time</th><th>Hours</th><th>Pay</th></tr>${rows||'<tr><td colspan="4">No shifts yet. Tap a date above to add one.</td></tr>'}<tr class="total"><td>${s.days} days</td><td></td><td>${+s.hours.toFixed(2)}h</td><td>${yen(s.gross)}</td></tr></table></section>`;
+  h+=`<section><h2>Monthly income (estimate)</h2><table>${payRows(p,s)}</table>${s.overTable?'<div class="body"><div class="warn">Pay is above the built-in tax table. Check the payslip.</div></div>':''}</section>`;
+  if(p.column==='otsu')h+=`<section><h2>${view.y} totals for 確定申告</h2><table><tr><td>Pay for the year (with planned shifts)</td><td>${yen(yt.gross)}</td></tr><tr><td>所得税 withheld</td><td>${yen(yt.tax)}</td></tr></table><div class="body"><p class="note">Use the 源泉徴収票 from the workplace for the actual filing. Expect to pay extra tax when you file, so set some money aside.</p></div></section>`;
+  else h+=`<section><h2>${view.y} total</h2><table><tr><td>Pay for the year (with planned shifts)</td><td>${yen(yt.gross)}</td></tr><tr><td>Income-tax-free limit (2027)</td><td>${yen(1780000)}</td></tr><tr class="total"><td>${yt.gross<=1780000?'Room left':'Over the limit by'}</td><td>${yen(Math.abs(1780000-yt.gross))}</td></tr></table></section>`;
+  return h;
+}
+function household(){
+  const list=people().map(p=>({p,s:summary(p,view.y,view.m)}));
+  const sum=k=>list.reduce((t,x)=>t+x.s[k],0);
+  return`<section><h2>Household income (estimate)</h2><table><tr><th>Person</th><th>Days</th><th>Gross</th><th>Take-home</th></tr>${list.map(({p,s})=>`<tr><td>${esc(p.name)}<br><span class="note">${span(s)}</span></td><td>${s.days}</td><td>${yen(s.gross)}</td><td>${yen(s.net)}</td></tr>`).join('')}<tr class="total"><td>Total</td><td>${sum('days')}</td><td>${yen(sum('gross'))}</td><td>${yen(sum('net'))}</td></tr></table></section>`;
+}
+
+/* ---------- editing a day ---------- */
+function defaultsFor(p,k){const pat=p.pattern[fromIso(k).getDay()];return{...p.def,...(pat||{})}}
+function put(key,val){data.shifts[key]={...val,ts:Date.now()};save()}
+function openDay(k){
+  const d=fromIso(k),shown=view.tab==='all'?people():people().filter(p=>p.id===view.tab),dlg=$('#dlg');
+  dlg.innerHTML=`<h2>${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]} ${esc(holidayName(k))}</h2><div class="body">${shown.map(p=>{
+    const s=shiftOn(p,k),v=s&&s.type==='work'?s:defaultsFor(p,k);
+    const state=!s?'No shift':s.type==='off'?'Leave':s.source==='fixed'?'Fixed shift':'Added or changed shift';
+    return`<form data-person="${p.id}" style="margin-bottom:14px"><p style="margin:0 0 6px"><b>${esc(p.name)}</b> · ${state}</p>
+    <div class="g4"><label>Start<input type="time" name="start" value="${v.start}" required></label><label>End<input type="time" name="end" value="${v.end}" required></label><label>Break (minutes)<input type="number" name="brk" min="0" value="${v.brk}"></label><label>Yen per hour<input type="number" name="rate" min="0" value="${v.rate}" required></label></div>
+    <div class="btns"><button class="btn primary" type="submit">${s&&s.type==='work'?'Save change':'Add shift'}</button>${s&&s.type==='work'?`<button class="btn" type="button" data-off="${p.id}">${s.source==='fixed'||p.pattern[d.getDay()]?'Take leave':'Remove shift'}</button>`:''}${data.shifts[p.id+':'+k]&&['work','off'].includes(data.shifts[p.id+':'+k].type)&&p.pattern[d.getDay()]?`<button class="btn" type="button" data-reset="${p.id}">Back to fixed</button>`:''}</div></form>`}).join('')}
+    <div class="btns"><button class="btn" data-act="close">Close</button></div></div>`;
+  dlg.dataset.day=k;dlg.showModal();
+}
+function quickToggle(p,k){
+  const s=shiftOn(p,k),isFixed=p.pattern[fromIso(k).getDay()]&&k>=p.startDate&&!(p.holidaysOff&&holidayName(k));
+  if(s&&s.type==='work')put(p.id+':'+k,{type:isFixed&&s.source==='fixed'?'off':'default'});
+  else if(s&&s.type==='off')put(p.id+':'+k,{type:'default'});
+  else{const v=defaultsFor(p,k);put(p.id+':'+k,{type:'work',start:v.start,end:v.end,brk:v.brk,rate:v.rate})}
+}
+
+/* ---------- settings ---------- */
+function renderSettings(){
+  const f=(label,name,val,type='text',extra='')=>`<label>${label}<input type="${type}" name="${name}" value="${esc(val)}" ${extra}></label>`;
+  const sel=(label,name,val,opts)=>`<label>${label}<select name="${name}">${opts.map(([v,t])=>`<option value="${v}" ${v===val?'selected':''}>${t}</option>`).join('')}</select></label>`;
+  $('#main').innerHTML=`<form id="settings">${people().map((p,i)=>`<section><h2>${esc(p.name)}</h2><div class="body">
+  <div class="g2">${f('Name','name'+i,p.name)}${f('Workplace','workplace'+i,p.workplace)}</div>
+  <details><summary>Usual shift for added days</summary><div class="g4">${f('Start','ds'+i,p.def.start,'time')}${f('End','de'+i,p.def.end,'time')}${f('Break (minutes)','db'+i,p.def.brk,'number')}${f('Yen per hour','dr'+i,p.def.rate,'number')}</div></details>
+  <details><summary>Fixed weekly schedule</summary>${[1,2,3,4,5,6,0].map(w=>{const s=p.pattern[w],v=s||p.def;return`<label style="color:var(--ink)"><input type="checkbox" name="on${i}_${w}" ${s?'checked':''}>${WD[w]}</label><div class="g4">${f('Start','s'+i+'_'+w,v.start,'time')}${f('End','e'+i+'_'+w,v.end,'time')}${f('Break (minutes)','b'+i+'_'+w,v.brk,'number')}${f('Yen per hour','r'+i+'_'+w,v.rate,'number')}</div>`}).join('')}
+  <div class="g2">${f('Fixed schedule starts','startDate'+i,p.startDate,'date')}${sel('Public holidays','holidaysOff'+i,p.holidaysOff?'1':'0',[['1','Day off'],['0','Work as usual']])}</div></details>
+  <details><summary>Pay and deductions</summary><div class="g2">${f('Closing day (0 = month end)','closing'+i,p.closing,'number','min="0" max="28"')}${f('Transport paid, yen per day','transport'+i,p.transport,'number')}
+  ${sel('所得税 column','column'+i,p.column,[['ko','甲 (main job)'],['otsu','乙 (second job)'],['none','Not deducted']])}${sel('Social insurance (社会保険)','social'+i,p.social?'1':'0',[['1','Deducted'],['0','Not deducted']])}
+  ${f('Pension rate % (own share)','pensionRate'+i,p.pensionRate,'number','step="0.001"')}${f('Health + support rate %','healthRate'+i,p.healthRate,'number','step="0.001"')}${f('Employment insurance %','empRate'+i,p.empRate,'number','step="0.001"')}${f('標準報酬月額 (0 = auto)','stdMonthly'+i,p.stdMonthly,'number')}
+  ${sel('住民税','resident'+i,p.resident,[['auto','Estimate'],['fixed','Amount from my notice'],['none','Not deducted']])}${f('住民税 per month (from notice)','residentFixed'+i,p.residentFixed,'number')}</div></details></div></section>`).join('')}
+  <section><h2>Extra holidays</h2><div class="body"><label>One per line, for example 2028-01-01 元日<textarea name="holidays" rows="3">${esc(data.settings.holidays||'')}</textarea></label></div></section>
+  <div class="btns" style="margin-bottom:10px"><button class="btn primary" type="submit">Save settings</button></div></form>
+  <section><h2>Share and back up</h2><div class="body"><div class="btns"><button class="btn" data-act="export">Send my data</button><button class="btn" data-act="import">Load a data file</button><button class="btn" data-act="erase">Erase this phone</button></div><p class="note">The file holds your names, pay and shifts. Send it only to each other (for example by AirDrop).</p></div></section>`;
+}
+function readSettings(form){
+  const v=n=>form.elements[n].value, num=n=>Number(v(n))||0;
+  people().forEach((p,i)=>{
+    p.name=v('name'+i).trim()||p.name;p.workplace=v('workplace'+i).trim();
+    p.def={start:v('ds'+i),end:v('de'+i),brk:num('db'+i),rate:num('dr'+i)};
+    p.pattern={};for(let w=0;w<7;w++)if(form.elements[`on${i}_${w}`].checked)p.pattern[w]={start:v(`s${i}_${w}`),end:v(`e${i}_${w}`),brk:num(`b${i}_${w}`),rate:num(`r${i}_${w}`)};
+    p.startDate=v('startDate'+i)||p.startDate;p.holidaysOff=v('holidaysOff'+i)==='1';p.social=v('social'+i)==='1';
+    p.column=v('column'+i);p.resident=v('resident'+i);
+    ['closing','transport','pensionRate','healthRate','empRate','stdMonthly','residentFixed'].forEach(k=>p[k]=num(k+i));
+    p.closing=Math.min(28,Math.max(0,Math.floor(p.closing)));
+  });
+  data.settings.holidays=v('holidays');data.settings.ts=Date.now();save();
+}
+
+/* ---------- files ---------- */
+async function exportData(){
+  const name='shift-pay-data.json',text=JSON.stringify(data,null,1);
+  const file=new File([text],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+const time=t=>/^\d{2}:\d{2}$/.test(t)?t:'00:00';
+const clean=v=>({start:time(v?.start),end:time(v?.end),brk:Number(v?.brk)||0,rate:Number(v?.rate)||0});
+// Merge: for each entry the newer change wins, so loading the partner's file keeps both people's edits.
+function merge(inc){
+  if(!inc||inc.app!=='shiftpay'||!inc.settings||!Array.isArray(inc.settings.people))throw new Error('This is not a Shift & Pay file.');
+  inc.settings.people.forEach((p,i)=>{const id=i?'b':'a';const q={...blankPerson(id,p.name||id),...p,id};q.def=clean(q.def);q.pattern=Object.fromEntries(Object.entries(q.pattern||{}).map(([w,v])=>[w,clean(v)]));inc.settings.people[i]=q});
+  for(const[k,v]of Object.entries(inc.shifts||{}))if(v.type==='work')inc.shifts[k]={...clean(v),type:'work',ts:Number(v.ts)||0};
+  if(!data.settings||(inc.settings.ts||0)>=(data.settings.ts||0))data.settings=inc.settings;
+  for(const bag of['shifts','informed'])for(const[k,v]of Object.entries(inc[bag]||{}))if(!data[bag][k]||(v.ts||0)>(data[bag][k].ts||0))data[bag][k]=v;
+  save();
+}
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{merge(JSON.parse(await f.text()));view.tab='all';render();alert('Loaded.')}catch(err){alert('Could not load: '+err.message)}e.target.value=''});
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-tab],[data-day],[data-act],[data-copy],[data-off],[data-reset]');
+  if(!t||t.tagName==='DIALOG')return;
+  const d=t.dataset,dlg=$('#dlg');
+  if(d.tab){view.tab=d.tab;view.quick=false;render()}
+  else if(d.off||d.reset){
+    const id=d.off||d.reset,k=dlg.dataset.day,p=people().find(x=>x.id===id);
+    put(id+':'+k,{type:d.off&&p.pattern[fromIso(k).getDay()]?'off':'default'});dlg.close();render();
+  }
+  else if(d.day){if(view.quick&&view.tab!=='all'&&t.tagName==='BUTTON'){quickToggle(people().find(p=>p.id===view.tab),d.day);render()}else openDay(d.day)}
+  else if(d.copy){const[id,k]=d.copy.split(':'),p=people().find(x=>x.id===id),u=upcoming(p).find(x=>x.k===k),text=message(p,u);
+    try{await navigator.clipboard.writeText(text);t.textContent='Copied'}catch(err){prompt('Copy this message',text)}}
+  else if(d.act==='quick'){view.quick=!view.quick;render()}
+  else if(d.act==='close')dlg.close();
+  else if(d.act==='import')$('#file').click();
+  else if(d.act==='export')exportData();
+  else if(d.act==='manual'){data.settings={people:[blankPerson('a','Person 1'),blankPerson('b','Person 2')],holidays:'',ts:Date.now()};save();view.tab='set';render()}
+  else if(d.act==='erase'&&confirm('Erase all settings and shifts on this phone?')){data={app:'shiftpay',settings:null,shifts:{},informed:{}};try{localStorage.removeItem(KEY)}catch(err){}view.tab='all';render()}
+});
+document.addEventListener('change',e=>{const k=e.target.dataset.informed;if(k){data.informed[k]={on:e.target.checked,ts:Date.now()};save();render()}});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='settings'){readSettings(f);render();alert('Saved.');return}
+  const k=$('#dlg').dataset.day,val=n=>f.elements[n].value;
+  if(mins(val('end'))<=mins(val('start'))){alert('End time must be after start time.');return}
+  put(f.dataset.person+':'+k,{type:'work',start:val('start'),end:val('end'),brk:Number(val('brk'))||0,rate:Number(val('rate'))||0});
+  $('#dlg').close();render();
+});
+$('#prev').onclick=()=>{const d=new Date(view.y,view.m-1,1);view.y=d.getFullYear();view.m=d.getMonth();render()};
+$('#next').onclick=()=>{const d=new Date(view.y,view.m+1,1);view.y=d.getFullYear();view.m=d.getMonth();render()};
+render();
+</script>
+</body>
+</html>
