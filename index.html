@@ -15,7 +15,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 0}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:680px;margin:0 auto}
-.bar h1{font-size:16px;margin:0;font-weight:600;text-align:center}
+.bar h1{flex:1;min-width:0;font-size:16px;margin:0;font-weight:600;text-align:center}
+.bar select{display:inline-block;width:auto;max-width:100%;height:34px;margin:0;padding:0 22px 0 8px;font-family:inherit;font-size:16px;font-weight:600;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:4px;-webkit-appearance:none;appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='white'/%3E%3C/svg%3E") no-repeat right 8px center;text-overflow:ellipsis}
+.bar option,.bar optgroup{color:#000;background:#fff}
 .bar small{display:block;font-weight:400;font-size:11px;opacity:.7}
 header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:4px;min-width:44px;height:34px;font:inherit}
 nav{display:flex;max-width:680px;margin:10px auto 0}
@@ -124,6 +126,11 @@ const FIREBASE={"apiKey": "AIzaSyBWWHNQMsTEQW5H5sFAkp76k0TiShKkFBY", "authDomain
 const KEY='shiftpay.v1';
 // National holidays published by the Cabinet Office. Add later years under Settings.
 const HOLIDAYS={
+'2026-01-01':'元日','2026-01-12':'成人の日','2026-02-11':'建国記念の日','2026-02-23':'天皇誕生日',
+'2026-03-20':'春分の日','2026-04-29':'昭和の日','2026-05-03':'憲法記念日','2026-05-04':'みどりの日',
+'2026-05-05':'こどもの日','2026-05-06':'振替休日','2026-07-20':'海の日','2026-08-11':'山の日',
+'2026-09-21':'敬老の日','2026-09-22':'国民の休日','2026-09-23':'秋分の日','2026-10-12':'スポーツの日',
+'2026-11-03':'文化の日','2026-11-23':'勤労感謝の日',
 '2027-01-01':'元日','2027-01-11':'成人の日','2027-02-11':'建国記念の日','2027-02-23':'天皇誕生日',
 '2027-03-21':'春分の日','2027-03-22':'振替休日','2027-04-29':'昭和の日','2027-05-03':'憲法記念日',
 '2027-05-04':'みどりの日','2027-05-05':'こどもの日','2027-07-19':'海の日','2027-08-11':'山の日',
@@ -220,6 +227,18 @@ function yearTotals(p,y){let gross=0,tax=0,net=0,done=0;const today=iso(new Date
   return{gross,tax,net,done}}
 
 /* ---------- screens ---------- */
+function monthMenu(cut){
+  const key=(y,m)=>y*12+m,t=new Date(),now=key(t.getFullYear(),t.getMonth()+(cut&&t.getDate()>cut?1:0)),shown=key(view.y,view.m);
+  let from=Math.min(key(2026,0),shown),to=Math.max(key(t.getFullYear()+1,11),shown);
+  for(const k of Object.keys(data.shifts)){const d=fromIso(k.split(':')[1]),v=key(d.getFullYear(),d.getMonth());from=Math.min(from,v);to=Math.max(to,v)}
+  let h='<option value="now">★ This month</option>';
+  for(let y=Math.floor(from/12);y<=Math.floor(to/12);y++){
+    h+=`<optgroup label="令和${y-2018}年 (${y})">`;
+    for(let v=Math.max(from,y*12);v<=Math.min(to,y*12+11);v++)h+=`<option value="${v}" ${v===shown?'selected':''}>令和${y-2018}年 ${MONTHS[v%12]} ${y}${v===now?' ★':''}</option>`;
+    h+='</optgroup>';
+  }
+  return`<select id="month" aria-label="Choose month">${h}</select>`;
+}
 function render(){
   const main=$('#main');
   if(!data.settings){
@@ -227,10 +246,11 @@ function render(){
     main.innerHTML=`<section><h2>First time on this phone</h2><div class="body"><p>Load your private settings file. It stays on this phone.</p><div class="btns"><button class="btn primary" data-act="import">Load settings file</button><button class="btn" data-act="joinshare">Join with a code</button><button class="btn" data-act="manual">Set up by hand</button></div><p class="note">If the other phone already started sharing, use Join with a code.</p></div></section>`;
     return;
   }
-  $('#prev').hidden=$('#next').hidden=false;
   const solo=people().find(p=>p.id===view.tab),cut=Number(solo?.closing)||0;
   if(!view.moved){const t=new Date(),d=new Date(t.getFullYear(),t.getMonth()+(cut&&t.getDate()>cut?1:0),1);view.y=d.getFullYear();view.m=d.getMonth()}
-  $('#title').innerHTML=`${MONTHS[view.m]} ${view.y}<small>令和${view.y-2018}年${view.m+1}月${cut?' · '+span(range(solo,view.y,view.m)):''}</small>`;
+  $('#prev').hidden=$('#next').hidden=view.tab==='set';
+  if(view.tab==='set')$('#title').textContent='Settings';
+  else $('#title').innerHTML=`${monthMenu(cut)}<small>${span(range(solo||{},view.y,view.m))}</small>`;
   const tabs=[['all','Both'],...people().map(p=>[p.id,p.name]),['set','Settings']];
   $('#tabs').innerHTML=tabs.map(([k,n])=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${esc(n)}</button>`).join('');
   if(view.tab==='set'){renderSettings();return}
@@ -475,7 +495,8 @@ document.addEventListener('click',async e=>{
   else if(d.act==='manual'){data.settings={people:[blankPerson('a','Person 1'),blankPerson('b','Person 2')],holidays:'',ts:0};save();view.tab='set';render()}
   else if(d.act==='erase'&&confirm('Erase all settings and shifts on this phone?')){disconnect();data={app:'shiftpay',settings:null,shifts:{},informed:{}};try{localStorage.removeItem(KEY)}catch(err){}view.tab='all';render()}
 });
-document.addEventListener('change',e=>{const k=e.target.dataset.informed;if(k){data.informed[k]={on:e.target.checked,ts:Date.now()};save();render()}});
+document.addEventListener('change',e=>{if(e.target.id==='month'){const v=e.target.value;view.moved=v!=='now';if(view.moved){view.y=Math.floor(v/12);view.m=v%12}render();return}
+  const k=e.target.dataset.informed;if(k){data.informed[k]={on:e.target.checked,ts:Date.now()};save();render()}});
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
   if(f.id==='settings'){readSettings(f);render();alert('Saved.');return}
