@@ -155,7 +155,7 @@ let saveFailed=false;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}pushChanges()}
 
 const now=new Date();
-let view={y:now.getFullYear(),m:now.getMonth(),tab:'all',quick:false};
+let view={y:now.getFullYear(),m:now.getMonth(),tab:'all',quick:false,moved:false};
 const people=()=>data.settings.people;
 
 function holidayName(d){const custom={};(data.settings?.holidays||'').split('\n').forEach(l=>{const m=l.trim().match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);if(m)custom[m[1]]=m[2]||'祝日'});return custom[d]||HOLIDAYS[d]||''}
@@ -228,7 +228,9 @@ function render(){
     return;
   }
   $('#prev').hidden=$('#next').hidden=false;
-  $('#title').innerHTML=`${MONTHS[view.m]} ${view.y}<small>令和${view.y-2018}年${view.m+1}月</small>`;
+  const solo=people().find(p=>p.id===view.tab),cut=Number(solo?.closing)||0;
+  if(!view.moved){const t=new Date(),d=new Date(t.getFullYear(),t.getMonth()+(cut&&t.getDate()>cut?1:0),1);view.y=d.getFullYear();view.m=d.getMonth()}
+  $('#title').innerHTML=`${MONTHS[view.m]} ${view.y}<small>令和${view.y-2018}年${view.m+1}月${cut?' · '+span(range(solo,view.y,view.m)):''}</small>`;
   const tabs=[['all','Both'],...people().map(p=>[p.id,p.name]),['set','Settings']];
   $('#tabs').innerHTML=tabs.map(([k,n])=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${esc(n)}</button>`).join('');
   if(view.tab==='set'){renderSettings();return}
@@ -237,7 +239,7 @@ function render(){
   if(saveFailed)h+=`<div class="warn">This browser is not saving data. Open the page from your Home Screen or in Safari.</div>`;
   if(view.y!==RULE_YEAR)h+=`<div class="warn">Tax and insurance figures use ${RULE_YEAR} rules, so ${view.y} amounts are rough.${view.y>RULE_YEAR?' Public holidays for '+view.y+' must be added under Settings.':''}</div>`;
   h+=`<div class="warn" id="syncWarn" ${syncError?'':'hidden'}>${esc(syncText())}</div>`;
-  h+=notices(shown)+calendar(shown);
+  h+=notices(shown)+calendar(shown,solo);
   if(view.tab==='all')h+=household();else h+=personDetail(shown[0]);
   main.innerHTML=h;
 }
@@ -255,20 +257,21 @@ function notices(shown){
     return`<div class="notice ${done?'done':u.i<=14?'soon':''}"><b>${u.d.getMonth()+1}/${u.d.getDate()} (${WD[u.d.getDay()]}) ${esc(u.n)}</b><br>${esc(p.name)} is off at ${esc(p.workplace||'work')} · ${u.i===0?'today':'in '+u.i+' day'+(u.i>1?'s':'')}
     <div class="row"><label style="margin:0;color:var(--ink)"><input type="checkbox" data-informed="${key}" ${done?'checked':''}>Informed</label><button class="btn" data-copy="${key}">Copy message (日本語)</button></div></div>`}).join('')}</section>`;
 }
-function calendar(shown){
-  const y=view.y,m=view.m,first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),today=iso(new Date());
-  let c=WD.map(w=>`<div class="dow">${w}</div>`).join('');
+function calendar(shown,solo){
+  const[from,to]=range(solo||{},view.y,view.m),first=from.getDay(),today=iso(new Date());
+  let c=WD.map(w=>`<div class="dow">${w}</div>`).join(''),count=0;
   for(let i=0;i<first;i++)c+='<div class="day"></div>';
-  for(let d=1;d<=last;d++){
-    const k=iso(new Date(y,m,d)),hn=holidayName(k),wd=(first+d-1)%7;
+  for(const d=new Date(from);d<=to;d.setDate(d.getDate()+1),count++){
+    const k=iso(d),hn=holidayName(k),wd=d.getDay();
+    const label=Number(solo?.closing)&&(!count||d.getDate()===1)?`${d.getMonth()+1}/${d.getDate()}`:d.getDate();
     const chips=shown.map(p=>{const s=shiftOn(p,k);if(!s)return'';
       const tag=shown.length>1?esc(p.name.slice(0,3))+' ':'';
       if(s.type==='off')return`<span class="chip off">${tag}Leave</span>`;
       const t=x=>x.replace(/^0/,'').replace(':00','');
       return`<span class="chip ${p.id}">${shown.length>1?tag:t(s.start)+'–<br>'+t(s.end)}</span>`}).join('');
-    c+=`<button class="day ${wd===0?'sun':''} ${hn?'hol':''} ${k<today?'past':''} ${k===today?'today':''}" data-day="${k}"><span class="n">${d}</span>${hn?`<span class="hn">${esc(hn)}</span>`:''}${chips}</button>`;
+    c+=`<button class="day ${wd===0?'sun':''} ${hn?'hol':''} ${k<today?'past':''} ${k===today?'today':''}" data-day="${k}"><span class="n">${label}</span>${hn?`<span class="hn">${esc(hn)}</span>`:''}${chips}</button>`;
   }
-  for(let i=(first+last)%7;i&&i<7;i++)c+='<div class="day"></div>';
+  for(let i=(first+count)%7;i&&i<7;i++)c+='<div class="day"></div>';
   const quick=shown.length===1?`<div class="body"><button class="btn ${view.quick?'on':''}" data-act="quick">Quick add: ${view.quick?'ON':'off'}</button><p class="note">${view.quick?'Tap a date to add the usual shift. Tap it again to undo.':'Tap a date to add, change or cancel a shift.'}</p></div>`:'';
   return`<section><div class="cal">${c}</div>${quick}</section>`;
 }
@@ -283,14 +286,14 @@ function payRows(p,s){
   if(p.column==='ko'&&s.tax)h+='<tr><td colspan="2" class="note" style="text-align:left">Tax taken in a busy month is usually returned at 年末調整 if the year stays under the limit.</td></tr>';
   return h;
 }
-const span=s=>`${s.from.getMonth()+1}/${s.from.getDate()} – ${s.to.getMonth()+1}/${s.to.getDate()}`;
+const span=([a,b])=>`${a.getMonth()+1}/${a.getDate()} – ${b.getMonth()+1}/${b.getDate()}`;
 function personDetail(p){
   const s=summary(p,view.y,view.m),today=iso(new Date()),yt=yearTotals(p,view.y);
   const rows=s.list.map(x=>{const d=fromIso(x.date),past=x.date<today?'past':'';
     const head=`${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]}`;
     return x.type==='off'?`<tr class="${past}" data-day="${x.date}"><td>${head}</td><td colspan="3">Leave</td></tr>`
     :`<tr class="${past}" data-day="${x.date}"><td>${head}${x.source==='added'?' *':''}</td><td>${x.start}–${x.end}</td><td>${+x.hours.toFixed(2)}h</td><td>${yen(x.pay)}</td></tr>`}).join('');
-  let h=`<section><h2>${esc(p.workplace||p.name)} · ${span(s)}</h2><table><tr><th>Date</th><th>Time</th><th>Hours</th><th>Pay</th></tr>${rows||'<tr><td colspan="4">No shifts yet. Tap a date above to add one.</td></tr>'}<tr class="total"><td>${s.days} days</td><td></td><td>${+s.hours.toFixed(2)}h</td><td>${yen(s.gross)}</td></tr></table></section>`;
+  let h=`<section><h2>${esc(p.workplace||p.name)} · ${span([s.from,s.to])}</h2><table><tr><th>Date</th><th>Time</th><th>Hours</th><th>Pay</th></tr>${rows||'<tr><td colspan="4">No shifts yet. Tap a date above to add one.</td></tr>'}<tr class="total"><td>${s.days} days</td><td></td><td>${+s.hours.toFixed(2)}h</td><td>${yen(s.gross)}</td></tr></table></section>`;
   h+=`<section><h2>Monthly income (estimate)</h2><table>${payRows(p,s)}</table>${s.overTable?'<div class="body"><div class="warn">Pay is above the built-in tax table. Check the payslip.</div></div>':''}</section>`;
   if(p.column==='otsu')h+=`<section><h2>${view.y} totals for 確定申告</h2><table><tr><td>Pay for the year (with planned shifts)</td><td>${yen(yt.gross)}</td></tr><tr><td>所得税 withheld</td><td>${yen(yt.tax)}</td></tr></table><div class="body"><p class="note">Use the 源泉徴収票 from the workplace for the actual filing. Expect to pay extra tax when you file, so set some money aside.</p></div></section>`;
   else h+=`<section><h2>${view.y} total</h2><table><tr><td>Pay for the year (with planned shifts)</td><td>${yen(yt.gross)}</td></tr><tr><td>Income-tax-free limit (2027)</td><td>${yen(1780000)}</td></tr><tr class="total"><td>${yt.gross<=1780000?'Room left':'Over the limit by'}</td><td>${yen(Math.abs(1780000-yt.gross))}</td></tr></table></section>`;
@@ -299,7 +302,7 @@ function personDetail(p){
 function household(){
   const list=people().map(p=>({p,s:summary(p,view.y,view.m)}));
   const sum=k=>list.reduce((t,x)=>t+x.s[k],0);
-  return`<section><h2>Household income (estimate)</h2><table><tr><th>Person</th><th>Days</th><th>Gross</th><th>Take-home</th></tr>${list.map(({p,s})=>`<tr><td>${esc(p.name)}<br><span class="note">${span(s)}</span></td><td>${s.days}</td><td>${yen(s.gross)}</td><td>${yen(s.net)}</td></tr>`).join('')}<tr class="total"><td>Total</td><td>${sum('days')}</td><td>${yen(sum('gross'))}</td><td>${yen(sum('net'))}</td></tr></table></section>`;
+  return`<section><h2>Household income (estimate)</h2><table><tr><th>Person</th><th>Days</th><th>Gross</th><th>Take-home</th></tr>${list.map(({p,s})=>`<tr><td>${esc(p.name)}<br><span class="note">${span([s.from,s.to])}</span></td><td>${s.days}</td><td>${yen(s.gross)}</td><td>${yen(s.net)}</td></tr>`).join('')}<tr class="total"><td>Total</td><td>${sum('days')}</td><td>${yen(sum('gross'))}</td><td>${yen(sum('net'))}</td></tr></table></section>`;
 }
 
 /* ---------- editing a day ---------- */
@@ -481,8 +484,8 @@ document.addEventListener('submit',e=>{
   put(f.dataset.person+':'+k,{type:'work',start:val('start'),end:val('end'),brk:Number(val('brk'))||0,rate:Number(val('rate'))||0});
   $('#dlg').close();render();
 });
-$('#prev').onclick=()=>{const d=new Date(view.y,view.m-1,1);view.y=d.getFullYear();view.m=d.getMonth();render()};
-$('#next').onclick=()=>{const d=new Date(view.y,view.m+1,1);view.y=d.getFullYear();view.m=d.getMonth();render()};
+$('#prev').onclick=()=>{view.moved=true;const d=new Date(view.y,view.m-1,1);view.y=d.getFullYear();view.m=d.getMonth();render()};
+$('#next').onclick=()=>{view.moved=true;const d=new Date(view.y,view.m+1,1);view.y=d.getFullYear();view.m=d.getMonth();render()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&data.share&&!stopListen&&syncError)connect()});
 render();
 if(data.share)connect();
